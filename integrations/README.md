@@ -9,8 +9,10 @@ configuration is modified. Deployment targets only the new `rcs-integrations`
 assets-only Cloudflare service. There are no runtime bindings, API keys, databases,
 forms, application analytics or third-party browser assets in this portal.
 
-English lives at `/`; French at `/fr/`. Each includes a service directory,
-Deadlines Reminder information, Terms of Use and Privacy Policy. Public installation
+English lives at `/`; French at `/fr/`. Each includes a service directory and,
+for each service, an overview, Terms of Use and Privacy Policy:
+`/deadlines-reminder/` (content in `content.mjs`) and `/rcs-shield/`
+(content in `rcs-shield.mjs`, describing the 4 December 2026 simulation mode). Public installation
 is not offered; the currently deployed bot remains limited to configured servers.
 The documents are public without authentication but request `noindex, follow`:
 this is search-engine guidance, not access control or a secrecy guarantee.
