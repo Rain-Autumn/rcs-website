@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { previewServer } from "./preview.mjs";
 import { catalog } from "./content.mjs";
+import { shield } from "./rcs-shield.mjs";
 
 let server;
 let origin;
@@ -25,6 +26,9 @@ for (const [locale, prefix] of [
     "deadlines-reminder/",
     "deadlines-reminder/terms/",
     "deadlines-reminder/privacy/",
+    "rcs-shield/",
+    "rcs-shield/terms/",
+    "rcs-shield/privacy/",
   ]) {
     test(`${locale} ${suffix || "index"}: anonymous page and local resources`, async () => {
       const path = `${prefix}${suffix}`;
@@ -51,7 +55,7 @@ for (const [locale, prefix] of [
         const linked = await fetch(new URL(link, origin));
         assert.equal(linked.status, 200, `broken local link ${link}`);
       }
-      if (suffix.includes("privacy")) {
+      if (suffix === "deadlines-reminder/privacy/") {
         assert.match(html, /SQLite/);
         assert.match(html, /contact@raijucloudsystem\.com/);
         assert.match(
@@ -59,9 +63,43 @@ for (const [locale, prefix] of [
           locale === "fr" ? /purge automatique/ : /automatic purge/,
         );
       }
+      if (suffix.startsWith("rcs-shield/")) {
+        assert.match(html, /RCS Shield/);
+        assert.match(html, /contact@raijucloudsystem\.com/);
+        assert.doesNotMatch(html, /Deadlines Reminder \//, "no Deadlines Reminder heading on RCS Shield pages");
+      }
+      if (suffix === "rcs-shield/privacy/") {
+        assert.doesNotMatch(html, /SQLite|GDPR|RGPD/, "no claim copied from Deadlines Reminder");
+        assert.match(html, /Message Content/);
+        assert.match(html, locale === "fr" ? /dix minutes/ : /ten minutes/);
+        assert.match(html, locale === "fr" ? /Aucune durée de conservation fixe/ : /No fixed retention period/);
+        assert.match(html, locale === "fr" ? /restent dans Discord/ : /remain in Discord/);
+      }
+      if (suffix === "rcs-shield/terms/") {
+        assert.match(html, locale === "fr" ? /non actives/ : /not active/);
+        assert.match(html, locale === "fr" ? /sont désactivées/ : /are disabled/);
+      }
     });
   }
 }
+
+test("RCS Shield legal pages are dated separately", async () => {
+  assert.equal(shield.updated, "2026-12-04");
+  for (const prefix of ["", "fr/"]) {
+    for (const kind of ["terms", "privacy"]) {
+      assert.match(await text(`${prefix}rcs-shield/${kind}/index.html`), /datetime="2026-12-04"/);
+    }
+    assert.match(await text(`${prefix}deadlines-reminder/terms/index.html`), /datetime="2026-10-18"/);
+  }
+});
+
+test("index lists both services", async () => {
+  for (const prefix of ["", "fr/"]) {
+    const html = await text(`${prefix}index.html`);
+    assert.match(html, /href="(?:\/fr)?\/deadlines-reminder\/"/);
+    assert.match(html, /href="(?:\/fr)?\/rcs-shield\/"/);
+  }
+});
 
 test("known missing route returns a real 404; no SPA fallback", async () => {
   const response = await fetch(`${origin}/not-a-service`);
@@ -104,9 +142,9 @@ test("security headers and crawler policy", async () => {
   assert.match(await text("robots.txt"), /User-agent: \*/);
 });
 test("all documents are substantive and dated", () => {
-  for (const locale of ["en", "fr"]) {
+  for (const source of [catalog, shield]) for (const locale of ["en", "fr"]) {
     for (const type of ["terms", "privacy"]) {
-      const doc = catalog[locale][type];
+      const doc = source[locale][type];
       assert.ok(doc.sections.length >= 5);
       for (const section of doc.sections) {
         assert.ok(section.title.length > 3);
