@@ -18,9 +18,9 @@ overrides:
   js-yaml: 4.3.2
   # Patched versions for GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249,
   # GHSA-qxr8-q827-836c (glob), GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4
-  # and GHSA-hqmv-qgp3-jx75 (minimatch).
+  # GHSA-hqmv-qgp3-jx75 and GHSA-3924-r96c-gp9w (minimatch).
   glob@>=9.0.0 <14.0.6: 14.0.6
-  minimatch@>=7.0.0 <11.0.8: 11.0.9
+  minimatch@>=7.0.0 <11.0.10: 11.0.10
   postcss: 8.5.23
   # parser-stream 8.1 calls the tokenizer API introduced in parse5 8.1.
   parse5-parser-stream@8.1.0>parse5: 8.1.0
