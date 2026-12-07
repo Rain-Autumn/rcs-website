@@ -2,6 +2,7 @@ import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { catalog } from "./content.mjs";
+import { shield } from "./rcs-shield.mjs";
 
 // This portal has no dependency on the institutional site or its Next.js build.
 const directory = dirname(fileURLToPath(import.meta.url));
@@ -23,7 +24,7 @@ const strings = {
     documentation: "Service documentation",
     learn: "Explore the service",
     register: "Service register",
-    serviceCount: "01 / available service",
+    serviceCount: (count) => `${count} / available services`,
     catalogNote:
       "Service information, terms of use and privacy documentation, in one place.",
     access: "Access & availability",
@@ -60,7 +61,7 @@ const strings = {
     documentation: "Documentation du service",
     learn: "Découvrir le service",
     register: "Répertoire des services",
-    serviceCount: "01 / service disponible",
+    serviceCount: (count) => `${count} / services disponibles`,
     catalogNote:
       "Informations sur les services, conditions d’utilisation et confidentialité, au même endroit.",
     access: "Accès et disponibilité",
@@ -85,6 +86,30 @@ const strings = {
   },
 };
 
+// Each service gets an overview, terms and privacy page in every locale.
+// Deadlines Reminder keeps its original content and date.
+const services = [
+  {
+    slug: "deadlines-reminder",
+    name: "Deadlines Reminder",
+    heading: 'Deadlines<br class="desktop-break"> Reminder',
+    updated: catalog.updated,
+    operator: catalog.operator,
+    content: (locale) => catalog[locale],
+    facts: (locale) => [strings[locale].factPurposeValue, strings[locale].factAccessValue],
+  },
+  {
+    slug: "rcs-shield",
+    name: "RCS Shield",
+    heading: 'RCS<br class="desktop-break"> Shield',
+    updated: shield.updated,
+    operator: shield.operator,
+    content: (locale) => shield[locale],
+    facts: (locale) => [shield[locale].factPurposeValue, shield[locale].factAccessValue],
+  },
+];
+const number = (index) => String(index + 1).padStart(2, "0");
+
 function escape(value) {
   return String(value).replace(
     /[&<>"']/g,
@@ -107,8 +132,8 @@ function paragraphs(items) {
   return items.map((item) => `<p>${escape(item)}</p>`).join("\n");
 }
 
-function date(locale) {
-  const [year, month, day] = catalog.updated.split("-").map(Number);
+function date(locale, updated) {
+  const [year, month, day] = updated.split("-").map(Number);
   return new Intl.DateTimeFormat(locale === "fr" ? "fr-BE" : "en-GB", {
     year: "numeric",
     month: "long",
@@ -117,7 +142,7 @@ function date(locale) {
   }).format(new Date(Date.UTC(year, month - 1, day)));
 }
 
-function documents(locale, current = "") {
+function documents(locale, service, current = "") {
   const text = strings[locale];
   return `<nav class="document-nav" aria-label="${escape(text.documentation)}">
     ${[
@@ -127,7 +152,7 @@ function documents(locale, current = "") {
     ]
       .map(
         ([slug, label]) =>
-          `<a href="${path(locale, `deadlines-reminder${slug ? `/${slug}` : ""}`)}"${current === slug ? ' aria-current="page"' : ""}>${escape(label)}</a>`,
+          `<a href="${path(locale, `${service.slug}${slug ? `/${slug}` : ""}`)}"${current === slug ? ' aria-current="page"' : ""}>${escape(label)}</a>`,
       )
       .join("\n")}
   </nav>`;
@@ -205,66 +230,72 @@ function index(locale) {
       <p class="intro-copy">${escape(content.intro)}</p>
     </section>
     <section class="service-register" aria-labelledby="register-title">
-      <div class="section-heading"><h2 id="register-title">${escape(text.register)}</h2><span>${escape(text.serviceCount)}</span></div>
-      <article class="service-entry">
-        <div class="service-number" aria-hidden="true">01</div>
-        <div class="service-primary"><p class="eyebrow">${escape(text.platform)}</p><h3><a href="${path(locale, "deadlines-reminder")}">Deadlines Reminder</a></h3><p>${escape(content.serviceSummary)}</p></div>
-        <div class="service-actions"><span class="status"><span aria-hidden="true"></span>${escape(content.serviceStatus)}</span><a class="text-link" href="${path(locale, "deadlines-reminder")}">${escape(text.learn)} ${arrow()}</a></div>
-      </article>
+      <div class="section-heading"><h2 id="register-title">${escape(text.register)}</h2><span>${escape(text.serviceCount(number(services.length - 1)))}</span></div>
+      ${services
+        .map((service, index) => {
+          const entry = service.content(locale);
+          return `<article class="service-entry">
+        <div class="service-number" aria-hidden="true">${number(index)}</div>
+        <div class="service-primary"><p class="eyebrow">${escape(text.platform)}</p><h3><a href="${path(locale, service.slug)}">${escape(service.name)}</a></h3><p>${escape(entry.serviceSummary)}</p></div>
+        <div class="service-actions"><span class="status"><span aria-hidden="true"></span>${escape(entry.serviceStatus)}</span><a class="text-link" href="${path(locale, service.slug)}">${escape(text.learn)} ${arrow()}</a></div>
+      </article>`;
+        })
+        .join("\n      ")}
     </section>
     <p class="catalog-note">${escape(text.catalogNote)}</p>`;
   return page(locale, "", "RCS Integrations", content.intro, body);
 }
 
-function detail(locale) {
-  const content = catalog[locale];
+function detail(locale, service, position) {
+  const content = service.content(locale);
+  const [purpose, access] = service.facts(locale);
   const text = strings[locale];
   const body = `
     <a class="back-link" href="${path(locale)}"><span aria-hidden="true">←</span> ${escape(text.back)}</a>
     <section class="service-intro" aria-labelledby="page-title">
-      <p class="eyebrow"><span class="square" aria-hidden="true"></span>${escape(text.platform)} / 01</p>
-      <h1 id="page-title">Deadlines<br class="desktop-break"> Reminder<span class="sage-period">.</span></h1>
+      <p class="eyebrow"><span class="square" aria-hidden="true"></span>${escape(text.platform)} / ${number(position)}</p>
+      <h1 id="page-title">${service.heading}<span class="sage-period">.</span></h1>
       <p class="intro-copy">${escape(content.serviceSummary)}</p>
       <span class="status"><span aria-hidden="true"></span>${escape(content.serviceStatus)}</span>
     </section>
-    ${documents(locale)}
+    ${documents(locale, service)}
     <div class="detail-layout">
       <div class="service-description">${paragraphs(content.serviceBody)}
         <section class="access-note" aria-labelledby="access-title"><h2 id="access-title">${escape(text.access)}</h2><p>${escape(text.accessText)}</p></section>
       </div>
       <dl class="service-facts">
-        <div><dt>${escape(text.factPurpose)}</dt><dd>${escape(text.factPurposeValue)}</dd></div>
+        <div><dt>${escape(text.factPurpose)}</dt><dd>${escape(purpose)}</dd></div>
         <div><dt>${escape(text.factPlatform)}</dt><dd>Discord</dd></div>
-        <div><dt>${escape(text.factAccess)}</dt><dd>${escape(text.factAccessValue)}</dd></div>
+        <div><dt>${escape(text.factAccess)}</dt><dd>${escape(access)}</dd></div>
       </dl>
     </div>
     <section class="documents-section" aria-labelledby="documents-title"><div><p class="eyebrow">${escape(text.documentation)}</p><h2 id="documents-title">${escape(text.documents)}</h2><p>${escape(text.documentsText)}</p></div>
-      <div class="document-links"><a href="${path(locale, "deadlines-reminder/terms")}">${escape(text.terms)} ${arrow()}</a><a href="${path(locale, "deadlines-reminder/privacy")}">${escape(text.privacy)} ${arrow()}</a></div>
+      <div class="document-links"><a href="${path(locale, `${service.slug}/terms`)}">${escape(text.terms)} ${arrow()}</a><a href="${path(locale, `${service.slug}/privacy`)}">${escape(text.privacy)} ${arrow()}</a></div>
     </section>`;
   return page(
     locale,
-    "deadlines-reminder",
-    "Deadlines Reminder",
+    service.slug,
+    service.name,
     content.serviceSummary,
     body,
   );
 }
 
-function legal(locale, kind) {
-  const content = catalog[locale][kind];
+function legal(locale, service, kind) {
+  const content = service.content(locale)[kind];
   const text = strings[locale];
   const body = `
-    <a class="back-link" href="${path(locale, "deadlines-reminder")}"><span aria-hidden="true">←</span> Deadlines Reminder</a>
-    <header class="document-heading"><p class="eyebrow"><span class="square" aria-hidden="true"></span>Deadlines Reminder / ${escape(text.platform)}</p><h1 id="page-title">${escape(content.title)}</h1><p class="document-intro">${escape(content.intro)}</p><p class="updated">${escape(text.updated)} <time datetime="${escape(catalog.updated)}">${escape(date(locale))}</time></p></header>
-    ${documents(locale, kind)}
+    <a class="back-link" href="${path(locale, service.slug)}"><span aria-hidden="true">←</span> ${escape(service.name)}</a>
+    <header class="document-heading"><p class="eyebrow"><span class="square" aria-hidden="true"></span>${escape(service.name)} / ${escape(text.platform)}</p><h1 id="page-title">${escape(content.title)}</h1><p class="document-intro">${escape(content.intro)}</p><p class="updated">${escape(text.updated)} <time datetime="${escape(service.updated)}">${escape(date(locale, service.updated))}</time></p></header>
+    ${documents(locale, service, kind)}
     <div class="legal-layout">
-      <aside class="operator-note"><p class="eyebrow">${escape(text.operator)}</p><p>${escape(catalog.operator)}</p><a href="mailto:${escape(catalog.contact)}">${escape(catalog.contact)}</a></aside>
+      <aside class="operator-note"><p class="eyebrow">${escape(text.operator)}</p><p>${escape(service.operator)}</p><a href="mailto:${escape(catalog.contact)}">${escape(catalog.contact)}</a></aside>
       <article class="legal-copy" aria-labelledby="page-title">${content.sections.map((section, index) => `<section aria-labelledby="section-${index + 1}"><h2 id="section-${index + 1}"><span class="section-number">${String(index + 1).padStart(2, "0")}</span>${escape(section.title)}</h2>${paragraphs(section.paragraphs)}</section>`).join("\n")}</article>
     </div>`;
   return page(
     locale,
-    `deadlines-reminder/${kind}`,
-    `${content.title} — Deadlines Reminder`,
+    `${service.slug}/${kind}`,
+    `${content.title} — ${service.name}`,
     content.intro,
     body,
     { document: true },
@@ -277,21 +308,24 @@ async function write(relative, contents) {
   await writeFile(target, contents, "utf8");
 }
 
+let pages = 0;
 for (const locale of locales) {
-  if (
-    !catalog[locale]?.terms?.sections?.length ||
-    !catalog[locale]?.privacy?.sections?.length
-  ) {
-    throw new Error(`Missing required ${locale} service documentation.`);
-  }
   const prefix = locale === "fr" ? "fr/" : "";
   await write(`${prefix}index.html`, index(locale));
-  await write(`${prefix}deadlines-reminder/index.html`, detail(locale));
-  for (const kind of ["terms", "privacy"]) {
-    await write(
-      `${prefix}deadlines-reminder/${kind}/index.html`,
-      legal(locale, kind),
-    );
+  pages += 1;
+  for (const [position, service] of services.entries()) {
+    const content = service.content(locale);
+    if (!content?.terms?.sections?.length || !content?.privacy?.sections?.length) {
+      throw new Error(`Missing required ${locale} documentation for ${service.name}.`);
+    }
+    await write(`${prefix}${service.slug}/index.html`, detail(locale, service, position));
+    for (const kind of ["terms", "privacy"]) {
+      await write(
+        `${prefix}${service.slug}/${kind}/index.html`,
+        legal(locale, service, kind),
+      );
+    }
+    pages += 3;
   }
 }
 
@@ -328,5 +362,5 @@ await write(
 `,
 );
 console.log(
-  "Built RCS Integrations: 8 localized pages, 404, local assets, robots and security headers.",
+  `Built RCS Integrations: ${pages} localized pages, 404, local assets, robots and security headers.`,
 );
