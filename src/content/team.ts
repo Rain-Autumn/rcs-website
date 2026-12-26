@@ -140,6 +140,15 @@ export const founder: TeamMember = {
   ],
   certifications: [
     {
+      provider: "Hugging Face × Gradio",
+      title:
+        "NeurIPS 2026 × ML Intern Repro Hackathon — Certificate of participation",
+      issued: "2026-12",
+      credentialId: "NR26-7PZT-ZFSK",
+      credentialUrl:
+        "https://huggingface.co/datasets/ysharma/neurips26-certificates/resolve/main/certificates/NR26-7PZT-ZFSK.png",
+    },
+    {
       provider: "Hugging Face",
       title: "Hugging Face Agents Course",
       issued: "2026-11",
